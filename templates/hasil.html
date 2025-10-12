@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hasil Absensi - SMK Negeri 1 Air Putih</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Header -->
+        <div class="row header-section">
+            <div class="col-12 text-center py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    {% if 'user_id' in session %}
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">
+                        <i class="fas fa-sign-out-alt me-1"></i>Logout
+                    </a>
+                    {% else %}
+                    <a href="{{ url_for('login') }}" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-sign-in-alt me-1"></i>Login
+                    </a>
+                    {% endif %}
+                    
+                    <div>
+                        <h4 class="mb-1"><i class="fas fa-chart-bar me-2"></i>HASIL ABSENSI</h4>
+                        <p class="school-name mb-0">SMK NEGERI 1 AIR PUTIH</p>
+                    </div>
+                    
+                    {% if 'user_id' in session %}
+                    <div class="text-end">
+                        <small>Welcome, {{ session.username }}</small>
+                        <br>
+                        <span class="badge bg-primary">{{ session.role|title }}</span>
+                    </div>
+                    {% else %}
+                    <div></div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="row main-content">
+            <div class="col-12">
+                <div class="card main-card">
+                    <div class="card-body">
+                        <!-- Date Filter & Stats -->
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <form method="GET" class="row g-3 align-items-center">
+                                    <div class="col-auto">
+                                        <label for="tanggal" class="col-form-label">
+                                            <i class="fas fa-calendar me-2"></i>Pilih Tanggal:
+                                        </label>
+                                    </div>
+                                    <div class="col-auto">
+                                        <input type="date" class="form-control" id="tanggal" name="tanggal" value="{{ tanggal }}">
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-filter me-1"></i>Filter
+                                        </button>
+                                    </div>
+                                    <div class="col-auto">
+                                        <a href="/export/excel?tanggal={{ tanggal }}" class="btn btn-success">
+                                            <i class="fas fa-download me-1"></i>Export Excel
+                                        </a>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <div class="stats-badge">
+                                    <i class="fas fa-users me-1"></i>
+                                    {{ total_absen }}/{{ total_siswa }} Siswa
+                                </div>
+                                <div class="stats-badge bg-success ms-2">
+                                    <i class="fas fa-chart-line me-1"></i>
+                                    {{ "%.1f"|format((total_absen/total_siswa)*100) if total_siswa > 0 else 0 }}%
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Statistics Cards -->
+                        <div class="row mb-4">
+                            <div class="col-md-3">
+                                <div class="stat-card total">
+                                    <i class="fas fa-user-check"></i>
+                                    <div class="stat-info">
+                                        <h4>{{ total_absen }}</h4>
+                                        <p>Total Absen</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="stat-card present">
+                                    <i class="fas fa-check-circle"></i>
+                                    <div class="stat-info">
+                                        <h4>{{ total_absen }}</h4>
+                                        <p>Hadir</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="stat-card absent">
+                                    <i class="fas fa-times-circle"></i>
+                                    <div class="stat-info">
+                                        <h4>{{ total_siswa - total_absen }}</h4>
+                                        <p>Belum Absen</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="stat-card percentage">
+                                    <i class="fas fa-chart-line"></i>
+                                    <div class="stat-info">
+                                        <h4>{{ "%.1f"|format((total_absen/total_siswa)*100) if total_siswa > 0 else 0 }}%</h4>
+                                        <p>Persentase</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Attendance Table -->
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th><i class="fas fa-hashtag"></i></th>
+                                        <th><i class="fas fa-id-card"></i> NIS</th>
+                                        <th><i class="fas fa-user"></i> Nama</th>
+                                        <th><i class="fas fa-users"></i> Kelas</th>
+                                        <th><i class="fas fa-graduation-cap"></i> Jurusan</th>
+                                        <th><i class="fas fa-clock"></i> Jam Absen</th>
+                                        <th><i class="fas fa-check-circle"></i> Status</th>
+                                        {% if 'user_id' in session and session.role == 'admin' %}
+                                        <th><i class="fas fa-cog"></i> Aksi</th>
+                                        {% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for absen in absensi_data %}
+                                    <tr>
+                                        <td>{{ loop.index }}</td>
+                                        <td>
+                                            <span class="badge bg-secondary">{{ absen[1] }}</span>
+                                        </td>
+                                        <td>
+                                            <strong>{{ absen[2] }}</strong>
+                                        </td>
+                                        <td>{{ absen[3] }}</td>
+                                        <td>
+                                            <span class="badge bg-info">{{ absen[4] }}</span>
+                                        </td>
+                                        <td>
+                                            <i class="fas fa-clock me-1 text-muted"></i>
+                                            {{ absen[6] }}
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-check me-1"></i>{{ absen[7] }}
+                                            </span>
+                                        </td>
+                                        {% if 'user_id' in session and session.role == 'admin' %}
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" onclick="deleteAttendance({{ absen[0] }})">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                        {% endif %}
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="{% if 'user_id' in session and session.role == 'admin' %}8{% else %}7{% endif %}" class="text-center text-muted py-4">
+                                            <i class="fas fa-inbox fa-2x mb-3"></i>
+                                            <p>Tidak ada data absensi untuk tanggal {{ tanggal }}</p>
+                                            <a href="{{ url_for('absensi') }}" class="btn btn-primary mt-2">
+                                                <i class="fas fa-camera me-1"></i>Mulai Scan Absensi
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Summary -->
+                        <div class="row mt-4">
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <h5><i class="fas fa-info-circle me-2"></i>Informasi</h5>
+                                        <ul class="list-unstyled">
+                                            <li><i class="fas fa-check text-success me-2"></i>Total record: {{ absensi_data|length }}</li>
+                                            <li><i class="fas fa-calendar text-primary me-2"></i>Tanggal: {{ tanggal }}</li>
+                                            <li><i class="fas fa-clock text-warning me-2"></i>Terakhir update: {{ now.strftime('%H:%M:%S') }}</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <h5><i class="fas fa-chart-pie me-2"></i>Statistik Cepat</h5>
+                                        <div class="progress mb-2" style="height: 20px;">
+                                            <div class="progress-bar bg-success" style="width: {{ (total_absen/total_siswa)*100 if total_siswa > 0 else 0 }}%">
+                                                {{ "%.1f"|format((total_absen/total_siswa)*100) if total_siswa > 0 else 0 }}%
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">
+                                            Tingkat kehadiran: {{ total_absen }} dari {{ total_siswa }} siswa
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation -->
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-primary me-2">
+                        <i class="fas fa-home me-1"></i>Home
+                    </a>
+                    <a href="{{ url_for('absensi') }}" class="btn btn-outline-success me-2">
+                        <i class="fas fa-camera me-1"></i>Kembali Scan
+                    </a>
+                    {% if 'user_id' in session and session.role == 'admin' %}
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-warning">
+                        <i class="fas fa-cogs me-1"></i>Admin Panel
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Delete attendance function
+        function deleteAttendance(id) {
+            if (confirm('Apakah Anda yakin ingin menghapus data absensi ini?')) {
+                // In real app, this would call a delete endpoint
+                alert('Fitur delete akan diimplementasikan nanti');
+            }
+        }
+
+        // Auto refresh page every 30 seconds
+        setTimeout(() => {
+            window.location.reload();
+        }, 30000);
+
+        // Date picker enhancement
+        document.getElementById('tanggal').addEventListener('change', function() {
+            this.form.submit();
+        });
+
+        // Print functionality
+        function printTable() {
+            window.print();
+        }
+    </script>
+</body>
+</html>
