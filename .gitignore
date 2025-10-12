@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+env/
+venv/
+.absensi-env/
+.absensi-env*/
+*.db
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Zip or archives
+*.zip
+*.tar
+*.gz
+
+# Docker / Virtual
+*.img
+*.log
+
+# IDE
+.vscode/
+.idea/
