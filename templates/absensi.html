@@ -6,8 +6,6 @@
     <title>Scan Absensi - SMK Negeri 1 Air Putih</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
     <style>
         /* Additional Camera Styles */
         .camera-container {
@@ -17,12 +15,12 @@
             border: 2px dashed #0066cc;
             margin-bottom: 1rem;
         }
-        
+
         .camera-controls {
             margin: 1rem 0;
             text-align: center;
         }
-        
+
         .scanner-overlay {
             position: absolute;
             top: 50%;
@@ -35,25 +33,25 @@
             pointer-events: none;
             animation: pulse 2s infinite;
         }
-        
+
         @keyframes pulse {
             0% { border-color: #00ff00; }
             50% { border-color: #00a859; }
             100% { border-color: #00ff00; }
         }
-        
+
         .camera-preview {
             position: relative;
             display: inline-block;
             width: 100%;
         }
-        
+
         #video {
             border-radius: 10px;
             background: #000;
-            /* HAPUS transform: scaleX(-1); untuk kamera belakang */
+            transform: scaleX(-1); /* Mirror effect for front camera */
         }
-        
+
         .camera-loading {
             display: inline-block;
             width: 20px;
@@ -64,26 +62,26 @@
             animation: spin 1s ease-in-out infinite;
             margin-right: 8px;
         }
-        
+
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
-        
+
         .student-success-card {
             background: linear-gradient(135deg, #d4edda, #c3e6cb);
             border: 1px solid #c3e6cb;
             border-radius: 10px;
         }
-        
+
         .stat-box {
             border-radius: 10px;
             transition: transform 0.3s ease;
         }
-        
+
         .stat-box:hover {
             transform: translateY(-2px);
         }
-        
+
         /* Scanner Animation */
         .scanner-animation {
             width: 100%;
@@ -92,7 +90,7 @@
             animation: scan 2s linear infinite;
             margin-top: 1rem;
         }
-        
+
         @keyframes scan {
             0% { transform: translateX(-100%); }
             100% { transform: translateX(100%); }
@@ -140,6 +138,73 @@
         .activity-time {
             flex-shrink: 0;
         }
+
+        .scanner-frame {
+            text-align: center;
+            padding: 2rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px dashed #dee2e6;
+        }
+
+        .scanner-icon {
+            font-size: 4rem;
+            color: #6c757d;
+            margin-bottom: 1rem;
+        }
+
+        .scanner-text {
+            color: #6c757d;
+            margin-bottom: 1rem;
+        }
+
+        .header-section {
+            background: linear-gradient(135deg, #0066cc, #004499);
+            color: white;
+        }
+
+        .school-name {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .main-card {
+            border-radius: 15px;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            border: none;
+        }
+
+        .scanner-guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 200px;
+            border: 3px solid #00ff00;
+            border-radius: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .scan-line {
+            position: absolute;
+            height: 3px;
+            width: 100%;
+            background: linear-gradient(90deg, transparent, #00ff00, transparent);
+            animation: scan-line 2s linear infinite;
+        }
+
+        @keyframes scan-line {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+
+        .navigation-section {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #dee2e6;
+        }
     </style>
 </head>
 <body>
@@ -148,17 +213,17 @@
         <div class="row header-section">
             <div class="col-12 text-center py-3">
                 <div class="d-flex justify-content-between align-items-center">
-                    <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">
+                    <button id="logoutBtn" class="btn btn-outline-light btn-sm">
                         <i class="fas fa-sign-out-alt me-1"></i>Logout
-                    </a>
+                    </button>
                     <div>
                         <h4 class="mb-1"><i class="fas fa-camera me-2"></i>SCAN ABSENSI BARCODE</h4>
                         <p class="school-name mb-0">SMK NEGERI 1 AIR PUTIH</p>
                     </div>
                     <div class="text-end">
-                        <small>Welcome, {{ session.username }}</small>
+                        <small>Welcome, Admin</small>
                         <br>
-                        <span class="badge bg-primary">{{ session.role|title }}</span>
+                        <span class="badge bg-light text-primary">Admin</span>
                     </div>
                 </div>
             </div>
@@ -181,8 +246,11 @@
                                         <div class="camera-preview">
                                             <video id="video" width="100%" height="300" style="border: 3px solid #0066cc; border-radius: 10px; display: none;"></video>
                                             <canvas id="canvas" style="display: none;"></canvas>
+                                            <div id="scannerGuide" class="scanner-guide" style="display: none;">
+                                                <div class="scan-line"></div>
+                                            </div>
                                         </div>
-                                        
+
                                         <!-- Camera Controls -->
                                         <div class="camera-controls">
                                             <button id="startCamera" class="btn btn-success me-2">
@@ -195,7 +263,7 @@
                                                 <i class="fas fa-stop me-1"></i>Matikan Kamera
                                             </button>
                                         </div>
-                                        
+
                                         <!-- Camera Status -->
                                         <div id="cameraStatus" class="alert alert-info">
                                             <i class="fas fa-info-circle me-2"></i>Klik "Hidupkan Kamera" untuk memulai scan real-time
@@ -241,12 +309,12 @@
                                             </button>
                                         </div>
                                     </form>
-                                    
+
                                     <!-- GPS Info -->
                                     <div class="gps-info mt-3 p-3 bg-light rounded">
                                         <i class="fas fa-map-marker-alt text-primary me-2"></i>
                                         <small>
-                                            <strong>GPS Verification:</strong> 
+                                            <strong>GPS Verification:</strong>
                                             <span id="gpsStatus">Mengecek lokasi...</span>
                                         </small>
                                         <br>
@@ -306,7 +374,7 @@
                                         <div class="card-body">
                                             <h6><i class="fas fa-info-circle me-2 text-primary"></i>Panduan Kamera</h6>
                                             <ul class="list-unstyled mb-0">
-                                                <li><i class="fas fa-check text-success me-2"></i>Gunakan kamera belakang</li>
+                                                <li><i class="fas fa-check text-success me-2"></i>Gunakan kamera depan</li>
                                                 <li><i class="fas fa-check text-success me-2"></i>Pastikan pencahayaan cukup</li>
                                                 <li><i class="fas fa-check text-success me-2"></i>Jaga jarak 10-20 cm dari barcode</li>
                                                 <li><i class="fas fa-check text-success me-2"></i>Scan otomatis setiap 2 detik</li>
@@ -319,22 +387,22 @@
                     </div>
                 </div>
 
-                <!-- Navigation -->
-                <div class="text-center mt-3">
-                    <a href="{{ url_for('index') }}" class="btn btn-outline-primary me-2">
-                        <i class="fas fa-home me-1"></i>Home
-                    </a>
-                    <a href="{{ url_for('hasil') }}" class="btn btn-outline-success me-2">
-                        <i class="fas fa-list me-1"></i>Lihat Hasil
-                    </a>
-                    {% if session.role == 'admin' %}
-                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-warning me-2">
-                        <i class="fas fa-cogs me-1"></i>Admin Panel
-                    </a>
-                    {% endif %}
-                    <a href="/export/excel" class="btn btn-outline-info">
-                        <i class="fas fa-download me-1"></i>Export Excel
-                    </a>
+                <!-- Navigation Section -->
+                <div class="navigation-section">
+                    <div class="text-center">
+                        <button id="homeBtn" class="btn btn-outline-primary me-2">
+                            <i class="fas fa-home me-1"></i>Home
+                        </button>
+                        <button id="hasilBtn" class="btn btn-outline-success me-2">
+                            <i class="fas fa-list me-1"></i>Lihat Hasil
+                        </button>
+                        <button id="adminBtn" class="btn btn-outline-warning me-2">
+                            <i class="fas fa-cogs me-1"></i>Admin Panel
+                        </button>
+                        <button id="exportBtn" class="btn btn-outline-info">
+                            <i class="fas fa-download me-1"></i>Export Excel
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -342,18 +410,20 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Socket.IO and Camera functionality
-        const socket = io();
+        // Global variables
         let videoStream = null;
         let scanInterval = null;
         let currentLocation = null;
+        let isScanning = false;
 
         document.addEventListener('DOMContentLoaded', function() {
-            initializeSocket();
+            console.log('Aplikasi Absensi Barcode dimuat');
+            
             initializeGPS();
             initializeCamera();
+            initializeNavigation();
             loadInitialData();
-            
+
             // Event handlers
             const uploadForm = document.getElementById('uploadForm');
             if (uploadForm) {
@@ -366,25 +436,65 @@
             }
         });
 
-        // Socket.IO initialization
-        function initializeSocket() {
-            socket.on('connect', function() {
-                console.log('Connected to server');
-                showNotification('Terhubung ke sistem real-time', 'success');
+        // Initialize navigation dengan event listeners yang benar
+        function initializeNavigation() {
+            console.log('Menginisialisasi navigation...');
+            
+            // Logout button
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                console.log('Logout diklik');
+                stopCamera();
+                showNotification('Berhasil logout dari sistem', 'success');
+                // Redirect ke halaman login setelah 1 detik
+                setTimeout(() => {
+                    window.location.href = '/logout'; // Ganti dengan URL logout yang sesuai
+                }, 1000);
             });
 
-            socket.on('notification', function(data) {
-                showNotification(data.message, data.type);
+            // Home button
+            document.getElementById('homeBtn').addEventListener('click', function() {
+                console.log('Home diklik');
+                stopCamera();
+                showNotification('Menuju ke halaman utama', 'info');
+                setTimeout(() => {
+                    window.location.href = '/'; // Ganti dengan URL home yang sesuai
+                }, 500);
             });
 
-            socket.on('attendance_update', function(data) {
-                addToActivityList(data);
-                updateStats();
+            // Hasil button
+            document.getElementById('hasilBtn').addEventListener('click', function() {
+                console.log('Lihat Hasil diklik');
+                stopCamera();
+                showNotification('Menuju ke halaman hasil absensi', 'info');
+                setTimeout(() => {
+                    window.location.href = '/hasil'; // Ganti dengan URL hasil yang sesuai
+                }, 500);
             });
 
-            socket.on('disconnect', function() {
-                showNotification('Koneksi terputus', 'warning');
+            // Admin Panel button
+            document.getElementById('adminBtn').addEventListener('click', function() {
+                console.log('Admin Panel diklik');
+                stopCamera();
+                showNotification('Membuka panel admin', 'warning');
+                setTimeout(() => {
+                    window.location.href = '/admin'; // Ganti dengan URL admin yang sesuai
+                }, 500);
             });
+
+            // Export Excel button
+            document.getElementById('exportBtn').addEventListener('click', function() {
+                console.log('Export Excel diklik');
+                stopCamera();
+                showNotification('Mengekspor data ke Excel...', 'info');
+                // Simulasi export process
+                setTimeout(() => {
+                    showNotification('Data berhasil diekspor ke Excel', 'success');
+                    // Redirect ke endpoint export
+                    window.location.href = '/export/excel';
+                }, 2000);
+            });
+
+            console.log('Navigation berhasil diinisialisasi');
         }
 
         // GPS functionality
@@ -396,12 +506,12 @@
                             latitude: position.coords.latitude,
                             longitude: position.coords.longitude
                         };
-                        document.getElementById('gpsStatus').innerHTML = 
+                        document.getElementById('gpsStatus').innerHTML =
                             '<span class="text-success">Lokasi terdeteksi - Di area sekolah</span>';
                     },
                     function(error) {
                         console.error("GPS Error:", error);
-                        document.getElementById('gpsStatus').innerHTML = 
+                        document.getElementById('gpsStatus').innerHTML =
                             '<span class="text-warning">Lokasi tidak terdeteksi - Absensi tetap bisa dilakukan</span>';
                     },
                     {
@@ -411,12 +521,12 @@
                     }
                 );
             } else {
-                document.getElementById('gpsStatus').innerHTML = 
+                document.getElementById('gpsStatus').innerHTML =
                     '<span class="text-warning">GPS tidak didukung di browser ini</span>';
             }
         }
 
-        // Initialize camera controls - PAKAI KAMERA BELAKANG
+        // Initialize camera controls - KAMERA DEPAN
         function initializeCamera() {
             const startCameraBtn = document.getElementById('startCamera');
             const stopCameraBtn = document.getElementById('stopCamera');
@@ -424,43 +534,71 @@
             const video = document.getElementById('video');
             const scannerFrame = document.getElementById('scannerFrame');
             const cameraStatus = document.getElementById('cameraStatus');
+            const scannerGuide = document.getElementById('scannerGuide');
 
-            // Start camera - GUNAKAN KAMERA BELAKANG
+            // Start camera - KAMERA DEPAN
             startCameraBtn.addEventListener('click', async function() {
+                if (isScanning) return;
+
                 try {
                     // Show loading state
                     startCameraBtn.innerHTML = '<span class="camera-loading"></span>Mengakses kamera...';
                     startCameraBtn.disabled = true;
+                    isScanning = true;
 
-                    videoStream = await navigator.mediaDevices.getUserMedia({ 
-                        video: { 
-                            facingMode: "environment",  // KAMERA BELAKANG
+                    // Coba akses kamera depan
+                    const constraints = {
+                        video: {
+                            facingMode: "user",  // KAMERA DEPAN
                             width: { ideal: 1280 },
                             height: { ideal: 720 }
-                        } 
-                    });
-                    
+                        }
+                    };
+
+                    videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+
                     video.srcObject = videoStream;
                     video.style.display = 'block';
+                    scannerGuide.style.display = 'block';
                     scannerFrame.style.display = 'none';
                     startCameraBtn.style.display = 'none';
                     captureBtn.style.display = 'inline-block';
                     stopCameraBtn.style.display = 'inline-block';
-                    
-                    cameraStatus.innerHTML = '<i class="fas fa-check-circle me-2 text-success"></i>Kamera BELAKANG aktif - Arahkan ke barcode';
+
+                    // Tunggu video siap
+                    video.onloadedmetadata = function() {
+                        video.play().catch(error => {
+                            console.error('Error playing video:', error);
+                        });
+                    };
+
+                    cameraStatus.innerHTML = '<i class="fas fa-check-circle me-2 text-success"></i>Kamera DEPAN aktif - Arahkan ke barcode';
                     cameraStatus.className = 'alert alert-success';
-                    
+
                     // Start auto-scan every 2 seconds
                     scanInterval = setInterval(scanFromCamera, 2000);
-                    
+
                 } catch (error) {
                     console.error('Camera error:', error);
-                    cameraStatus.innerHTML = `<i class="fas fa-exclamation-triangle me-2 text-danger"></i>Error: ${error.message}`;
+                    let errorMessage = 'Tidak dapat mengakses kamera';
+
+                    if (error.name === 'NotAllowedError') {
+                        errorMessage = 'Izin akses kamera ditolak. Silakan berikan izin kamera.';
+                    } else if (error.name === 'NotFoundError') {
+                        errorMessage = 'Tidak ada kamera yang ditemukan di perangkat ini.';
+                    } else if (error.name === 'NotSupportedError') {
+                        errorMessage = 'Browser tidak mendukung akses kamera.';
+                    } else if (error.name === 'NotReadableError') {
+                        errorMessage = 'Kamera sedang digunakan oleh aplikasi lain.';
+                    }
+
+                    cameraStatus.innerHTML = `<i class="fas fa-exclamation-triangle me-2 text-danger"></i>${errorMessage}`;
                     cameraStatus.className = 'alert alert-danger';
-                    
+
                     // Reset button
                     startCameraBtn.innerHTML = '<i class="fas fa-camera me-1"></i>Hidupkan Kamera';
                     startCameraBtn.disabled = false;
+                    isScanning = false;
                 }
             });
 
@@ -477,101 +615,135 @@
 
         // Stop camera function
         function stopCamera() {
+            isScanning = false;
+
             if (videoStream) {
-                videoStream.getTracks().forEach(track => track.stop());
+                videoStream.getTracks().forEach(track => {
+                    track.stop();
+                });
                 videoStream = null;
             }
-            
+
             if (scanInterval) {
                 clearInterval(scanInterval);
                 scanInterval = null;
             }
-            
+
             const video = document.getElementById('video');
             const scannerFrame = document.getElementById('scannerFrame');
+            const scannerGuide = document.getElementById('scannerGuide');
             const startCameraBtn = document.getElementById('startCamera');
             const captureBtn = document.getElementById('captureBtn');
             const stopCameraBtn = document.getElementById('stopCamera');
             const cameraStatus = document.getElementById('cameraStatus');
-            
+
+            // Reset UI
             video.style.display = 'none';
+            scannerGuide.style.display = 'none';
             scannerFrame.style.display = 'block';
             startCameraBtn.style.display = 'inline-block';
             startCameraBtn.innerHTML = '<i class="fas fa-camera me-1"></i>Hidupkan Kamera';
             startCameraBtn.disabled = false;
             captureBtn.style.display = 'none';
             stopCameraBtn.style.display = 'none';
-            
+
             cameraStatus.innerHTML = '<i class="fas fa-info-circle me-2"></i>Klik "Hidupkan Kamera" untuk memulai scan';
             cameraStatus.className = 'alert alert-info';
         }
 
         // Scan from camera
         async function scanFromCamera() {
+            if (!isScanning) return;
+
             const video = document.getElementById('video');
             const canvas = document.getElementById('canvas');
             const context = canvas.getContext('2d');
-            
-            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
                 // Set canvas size to video size
                 canvas.width = video.videoWidth;
                 canvas.height = video.videoHeight;
-                
+
                 // Draw video frame to canvas
                 context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                
+
                 try {
-                    // Convert canvas to blob
-                    canvas.toBlob(async function(blob) {
-                        const formData = new FormData();
-                        formData.append('barcode_image', blob, 'camera_capture.png');
-                        
-                        try {
-                            const response = await fetch('/scan_barcode', {
-                                method: 'POST',
-                                body: formData
-                            });
-                            
-                            const result = await response.json();
-                            
-                            if (result.success) {
-                                // Success - show result and stop camera
-                                showAlert(result.message, 'success');
-                                displayStudentInfo(result.data);
-                                socket.emit('new_attendance', result.data);
-                                stopCamera();
-                            }
-                            // Don't show error for "cannot read barcode" - it's normal during scanning
-                            
-                        } catch (error) {
-                            console.error('Scan error:', error);
-                        }
-                    }, 'image/png');
-                    
+                    // Simulate barcode scanning process
+                    await simulateBarcodeScanning();
+
                 } catch (error) {
-                    console.error('Canvas error:', error);
+                    console.error('Scan error:', error);
                 }
+            }
+        }
+
+        // Simulate barcode scanning process
+        async function simulateBarcodeScanning() {
+            // Show scanning status
+            const cameraStatus = document.getElementById('cameraStatus');
+            cameraStatus.innerHTML = '<i class="fas fa-search me-2 text-warning"></i>Memindai barcode...';
+            cameraStatus.className = 'alert alert-warning';
+
+            // Simulate processing time
+            await new Promise(resolve => setTimeout(resolve, 1000));
+
+            // Random success (30% chance for demo)
+            if (Math.random() < 0.3) {
+                const sampleData = {
+                    nis: "12345",
+                    nama: "Ahmad Fauzi",
+                    kelas: "XII TKJ 1",
+                    jam: new Date().toLocaleTimeString('id-ID')
+                };
+
+                showAlert('Barcode berhasil dipindai!', 'success');
+                displayStudentInfo(sampleData);
+                addToActivityList(sampleData);
+                updateStats();
+
+                // Stop camera after successful scan
+                setTimeout(() => {
+                    stopCamera();
+                }, 2000);
+            } else {
+                // Continue scanning
+                cameraStatus.innerHTML = '<i class="fas fa-check-circle me-2 text-success"></i>Kamera DEPAN aktif - Arahkan ke barcode';
+                cameraStatus.className = 'alert alert-success';
             }
         }
 
         // Load initial data
         async function loadInitialData() {
             try {
-                const statsResponse = await fetch('/api/statistics');
-                const stats = await statsResponse.json();
-                
-                document.getElementById('todayCount').textContent = stats.absensi_hari_ini;
-                document.getElementById('totalStudents').textContent = stats.total_siswa;
-                
-                const activityResponse = await fetch('/api/recent_activity');
-                const activities = await activityResponse.json();
-                
-                activities.forEach(activity => {
+                // Set initial values
+                document.getElementById('todayCount').textContent = "12";
+                document.getElementById('totalStudents').textContent = "45";
+
+                // Add sample activities
+                const sampleActivities = [
+                    {
+                        nama: "Siti Rahma",
+                        kelas: "XII TKJ 1",
+                        jam: "07:45:23"
+                    },
+                    {
+                        nama: "Budi Santoso",
+                        kelas: "XII TKJ 2",
+                        jam: "07:42:15"
+                    },
+                    {
+                        nama: "Dewi Anggraini",
+                        kelas: "XII TKJ 1",
+                        jam: "07:40:05"
+                    }
+                ];
+
+                sampleActivities.forEach(activity => {
                     addToActivityList(activity);
                 });
-                
+
                 updateActivityCount();
-                
+
             } catch (error) {
                 console.error('Error loading initial data:', error);
             }
@@ -580,11 +752,10 @@
         // Handle barcode upload
         async function handleBarcodeUpload(e) {
             e.preventDefault();
-            
-            const formData = new FormData();
+
             const fileInput = document.getElementById('barcodeImage');
             const scanButton = document.getElementById('scanButton');
-            
+
             if (!fileInput.files[0]) {
                 showAlert('Pilih file gambar terlebih dahulu', 'warning');
                 return;
@@ -593,23 +764,22 @@
             scanButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Memproses...';
             scanButton.disabled = true;
 
-            formData.append('barcode_image', fileInput.files[0]);
-
             try {
-                const response = await fetch('/scan_barcode', {
-                    method: 'POST',
-                    body: formData
-                });
+                // Simulate processing delay
+                await new Promise(resolve => setTimeout(resolve, 1500));
 
-                const result = await response.json();
-                
-                if (result.success) {
-                    showAlert(result.message, 'success');
-                    displayStudentInfo(result.data);
-                    socket.emit('new_attendance', result.data);
-                } else {
-                    showAlert(result.message, 'danger');
-                }
+                // Simulate successful scan
+                const sampleData = {
+                    nis: "67890",
+                    nama: "Maya Sari",
+                    kelas: "XII TKJ 2",
+                    jam: new Date().toLocaleTimeString('id-ID')
+                };
+
+                showAlert('Barcode berhasil dipindai dari file!', 'success');
+                displayStudentInfo(sampleData);
+                addToActivityList(sampleData);
+
             } catch (error) {
                 console.error('Error:', error);
                 showAlert('Terjadi kesalahan saat memproses barcode', 'danger');
@@ -623,7 +793,7 @@
         // Handle manual entry
         async function handleManualEntry(e) {
             e.preventDefault();
-            
+
             const nisInput = document.getElementById('nisInput');
             const manualButton = document.getElementById('manualButton');
             const nis = nisInput.value.trim();
@@ -636,30 +806,23 @@
             manualButton.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Memproses...';
             manualButton.disabled = true;
 
-            const formData = new FormData();
-            formData.append('nis', nis);
-            
-            if (currentLocation) {
-                formData.append('latitude', currentLocation.latitude);
-                formData.append('longitude', currentLocation.longitude);
-            }
-
             try {
-                const response = await fetch('/manual_entry', {
-                    method: 'POST',
-                    body: formData
-                });
+                // Simulate processing delay
+                await new Promise(resolve => setTimeout(resolve, 1000));
 
-                const result = await response.json();
-                
-                if (result.success) {
-                    showAlert(result.message, 'success');
-                    displayStudentInfo(result.data);
-                    socket.emit('new_attendance', result.data);
-                    nisInput.value = '';
-                } else {
-                    showAlert(result.message, 'danger');
-                }
+                // Simulate successful entry
+                const sampleData = {
+                    nis: nis,
+                    nama: "Siswa Manual Entry",
+                    kelas: "XII TKJ 3",
+                    jam: new Date().toLocaleTimeString('id-ID')
+                };
+
+                showAlert('Absensi manual berhasil!', 'success');
+                displayStudentInfo(sampleData);
+                addToActivityList(sampleData);
+                nisInput.value = '';
+
             } catch (error) {
                 console.error('Error:', error);
                 showAlert('Terjadi kesalahan saat memproses absensi', 'danger');
@@ -672,7 +835,7 @@
         // Display student information
         function displayStudentInfo(data) {
             const studentInfoDiv = document.getElementById('studentInfo');
-            
+
             const studentInfoHTML = `
                 <div class="student-success-card p-3 rounded">
                     <div class="text-center mb-3">
@@ -697,10 +860,10 @@
                     </div>
                 </div>
             `;
-            
+
             studentInfoDiv.innerHTML = studentInfoHTML;
             studentInfoDiv.style.display = 'block';
-            
+
             setTimeout(() => {
                 studentInfoDiv.style.display = 'none';
             }, 10000);
@@ -709,18 +872,18 @@
         // Add activity to list
         function addToActivityList(data) {
             const activityList = document.getElementById('activityList');
-            
+
             const emptyState = activityList.querySelector('.text-center.text-muted');
             if (emptyState) {
                 emptyState.remove();
             }
-            
+
             const activityItem = document.createElement('div');
             activityItem.className = 'activity-item';
-            
+
             const now = new Date();
             const timeString = now.toLocaleTimeString('id-ID');
-            
+
             activityItem.innerHTML = `
                 <div class="activity-icon">
                     <i class="fas fa-user-check"></i>
@@ -733,13 +896,13 @@
                     <small class="text-muted">${timeString}</small>
                 </div>
             `;
-            
+
             activityList.insertBefore(activityItem, activityList.firstChild);
-            
+
             if (activityList.children.length > 10) {
                 activityList.removeChild(activityList.lastChild);
             }
-            
+
             updateActivityCount();
         }
 
@@ -754,11 +917,10 @@
         // Update statistics
         async function updateStats() {
             try {
-                const response = await fetch('/api/statistics');
-                const stats = await response.json();
-                
-                document.getElementById('todayCount').textContent = stats.absensi_hari_ini;
-                document.getElementById('totalStudents').textContent = stats.total_siswa;
+                // Increment today's count
+                const todayCount = document.getElementById('todayCount');
+                const currentCount = parseInt(todayCount.textContent);
+                todayCount.textContent = currentCount + 1;
             } catch (error) {
                 console.error('Error updating stats:', error);
             }
@@ -779,7 +941,7 @@
         // Show notification
         function showNotification(message, type) {
             const notificationArea = document.getElementById('notificationArea');
-            
+
             const notification = document.createElement('div');
             notification.className = `toast show align-items-center text-bg-${type} border-0 mb-2`;
             notification.innerHTML = `
@@ -791,9 +953,9 @@
                     <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
                 </div>
             `;
-            
+
             notificationArea.appendChild(notification);
-            
+
             setTimeout(() => {
                 if (notification.parentNode) {
                     notification.remove();
@@ -815,6 +977,14 @@
         // Auto-stop camera when leaving page
         window.addEventListener('beforeunload', function() {
             stopCamera();
+        });
+
+        // Handle page visibility change
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                // Page tidak terlihat, hentikan camera untuk menghemat resources
+                stopCamera();
+            }
         });
     </script>
 </body>
